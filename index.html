@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Эксперимент: выбор цвета шара</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: rgba(15, 23, 42, 0.72);
+      --panel-border: rgba(255, 255, 255, 0.08);
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #a78bfa;
+      --good: #22c55e;
+      --bad: #ef4444;
+      --warning: #f59e0b;
+      --red-ball: #dc2626;
+      --black-ball: #111827;
+      --shadow: 0 20px 45px rgba(0, 0, 0, 0.28);
+      --radius-lg: 24px;
+      --radius-md: 16px;
+      --radius-sm: 12px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(56, 189, 248, 0.14), transparent 28%),
+        radial-gradient(circle at top right, rgba(167, 139, 250, 0.14), transparent 25%),
+        linear-gradient(180deg, #020617 0%, #0f172a 60%, #111827 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 16px;
+    }
+
+    .app {
+      width: min(980px, 100%);
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      backdrop-filter: blur(18px);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      padding: 24px 28px 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .title-wrap h1 {
+      margin: 0;
+      font-size: clamp(1.3rem, 2vw, 1.9rem);
+      line-height: 1.1;
+    }
+
+    .subtitle {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.06);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .pulse {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.6); }
+      70% { box-shadow: 0 0 0 12px rgba(56, 189, 248, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+    }
+
+    .screen {
+      display: none;
+      padding: 28px;
+    }
+
+    .screen.active { display: block; }
+
+    .card {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+    }
+
+    .hero-grid,
+    .experiment-grid,
+    .results-grid {
+      display: grid;
+      gap: 20px;
+    }
+
+    .hero-grid { grid-template-columns: 1.2fr 0.8fr; }
+    .experiment-grid { grid-template-columns: 1.2fr 0.8fr; align-items: start; }
+    .results-grid { grid-template-columns: 1fr; }
+
+    @media (max-width: 820px) {
+      .hero-grid,
+      .experiment-grid { grid-template-columns: 1fr; }
+      .header { flex-direction: column; align-items: flex-start; }
+    }
+
+    h2, h3 {
+      margin: 0 0 14px;
+      line-height: 1.2;
+    }
+
+    p {
+      margin: 0 0 12px;
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    .muted { color: var(--muted); }
+
+    .small { font-size: 0.92rem; }
+
+    .steps {
+      margin: 0;
+      padding-left: 22px;
+      color: var(--text);
+      line-height: 1.75;
+    }
+
+    .steps li + li { margin-top: 8px; }
+
+    .config-box {
+      margin-top: 16px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      padding-top: 16px;
+    }
+
+    .disclosure {
+      border: none;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      padding: 10px 14px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+
+    .disclosure:hover { background: rgba(255,255,255,0.1); }
+    .disclosure:active { transform: translateY(1px); }
+
+    .config-panel {
+      display: none;
+      margin-top: 14px;
+      background: rgba(2, 6, 23, 0.4);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: var(--radius-md);
+      padding: 16px;
+    }
+
+    .config-panel.open { display: block; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    label {
+      display: block;
+      font-size: 0.92rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.98rem;
+      outline: none;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: rgba(56, 189, 248, 0.7);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+    }
+
+    textarea { min-height: 140px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    button {
+      border: none;
+      border-radius: 14px;
+      padding: 14px 18px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s ease, filter 0.2s ease, background 0.2s ease;
+    }
+
+    button:hover { filter: brightness(1.04); }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #03111c;
+    }
+
+    .secondary {
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .danger {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fecaca;
+      border: 1px solid rgba(239, 68, 68, 0.2);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 620px) { .stats { grid-template-columns: 1fr; } }
+
+    .stat {
+      padding: 18px;
+      border-radius: var(--radius-md);
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.07);
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 0.86rem;
+      margin-bottom: 8px;
+    }
+
+    .stat-value {
+      font-size: clamp(1.15rem, 3vw, 1.65rem);
+      font-weight: 800;
+    }
+
+    .question-card {
+      padding: 24px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.035));
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .question {
+      font-size: clamp(1.2rem, 2.2vw, 1.7rem);
+      font-weight: 900;
+      line-height: 1.2;
+      margin-bottom: 12px;
+    }
+
+    .progress-wrap {
+      margin-top: 16px;
+    }
+
+    .progress-bar {
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.35s ease;
+    }
+
+    .choice-buttons {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 22px;
+    }
+
+    @media (max-width: 520px) { .choice-buttons { grid-template-columns: 1fr; } }
+
+    .choice-btn {
+      min-height: 76px;
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      font-size: 1.06rem;
+      letter-spacing: 0.01em;
+      color: white;
+      font-weight: 900;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.1);
+    }
+
+    .choice-btn.red { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+    .choice-btn.black { background: linear-gradient(135deg, #374151, #030712); }
+
+    .ball {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.2);
+      display: inline-block;
+      flex: 0 0 auto;
+    }
+
+    .ball.red { background: var(--red-ball); }
+    .ball.black { background: var(--black-ball); }
+
+    .reveal-card {
+      margin-top: 18px;
+      min-height: 118px;
+      display: grid;
+      place-items: center;
+      border-radius: var(--radius-md);
+      border: 1px dashed rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.03);
+      text-align: center;
+      padding: 18px;
+    }
+
+    .hidden-text { color: var(--muted); }
+
+    .outcome-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      animation: reveal 0.35s ease;
+    }
+
+    @keyframes reveal {
+      from { opacity: 0; transform: translateY(6px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .outcome-ball {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      border: 4px solid rgba(255,255,255,0.12);
+      box-shadow: 0 16px 28px rgba(0,0,0,0.25);
+    }
+
+    .outcome-ball.red { background: var(--red-ball); }
+    .outcome-ball.black { background: var(--black-ball); }
+
+    .outcome-title {
+      font-size: 1.2rem;
+      font-weight: 900;
+    }
+
+    .outcome-meta { color: var(--muted); }
+
+    .history-strip,
+    .log-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      min-height: 36px;
+      align-items: center;
+    }
+
+    .history-item {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.12);
+      box-shadow: inset 0 -3px 8px rgba(255,255,255,0.08);
+    }
+
+    .history-item.red { background: var(--red-ball); }
+    .history-item.black { background: var(--black-ball); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.06);
+      color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 700;
+    }
+
+    .notice {
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(245, 158, 11, 0.22);
+      background: rgba(245, 158, 11, 0.12);
+      color: #fde68a;
+      line-height: 1.55;
+    }
+
+    .notice.good {
+      border-color: rgba(34, 197, 94, 0.22);
+      background: rgba(34, 197, 94, 0.12);
+      color: #bbf7d0;
+    }
+
+    .notice.info {
+      border-color: rgba(56, 189, 248, 0.22);
+      background: rgba(56, 189, 248, 0.12);
+      color: #bae6fd;
+    }
+
+    .summary-list {
+      margin: 0;
+      padding-left: 18px;
+      line-height: 1.8;
+      color: var(--text);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.08);
+      margin-top: 16px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 680px;
+      background: rgba(255,255,255,0.04);
+    }
+
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      font-size: 0.95rem;
+    }
+
+    th {
+      background: rgba(255,255,255,0.06);
+      color: #f8fafc;
+      font-weight: 800;
+    }
+
+    td { color: #e2e8f0; }
+
+    code.inline {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.92em;
+    }
+
+    .footer-note {
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.55;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="title-wrap">
+        <h1>Эксперимент: прогнозирование цвета шара</h1>
+        <div class="subtitle">Нейтральная веб-версия для проведения эксперимента</div>
+      </div>
+      <div class="status-chip"><span class="pulse"></span><span id="topStatus">Подготовка</span></div>
+    </header>
+
+    <section id="setupScreen" class="screen active">
+      <div class="hero-grid">
+        <div class="card">
+          <h2>Начало</h2>
+          <p>Участник вводит Фамилию И. О. и номер группы, читает инструкцию и проходит серию раундов, где на каждом ходе предсказывает, какой шар выпадет следующим: <strong>красный</strong> или <strong>черный</strong>.</p>
+          <ol class="steps">
+            <li>Участник указывает Фамилию И. О.</li>
+            <li>Затем проходит серию последовательных раундов.</li>
+            <li>После завершения сессии данные можно сохранить в CSV или JSON.</li>
+          </ol>
+
+          <div class="grid-2" style="margin-top: 18px;">
+            <div>
+              <label for="participantId">Фамилия И. О.</label>
+              <input id="participantId" type="text" placeholder="например, Иванов И. И." maxlength="60" />
+            </div>
+            <div>
+              <label for="sessionLabel">Номер группы</label>
+              <input id="sessionLabel" type="text" placeholder="например, 401" maxlength="30" />
+            </div>
+          </div>
+
+          <div class="actions">
+            <button id="startBtn" class="primary">Начать эксперимент</button>
+            <button id="showInstructionsBtn" class="secondary">Показать инструкцию</button>
+          </div>
+
+          <div class="config-box">
+            <button id="toggleConfigBtn" class="disclosure" type="button">Показать настройки экспериментатора</button>
+            <div id="configPanel" class="config-panel">
+              <div class="grid-2">
+                <div>
+                  <label for="conditionSelect">Условие</label>
+                  <select id="conditionSelect">
+                    <option value="fixed_sequence">Единая последовательность для всех</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="showScoreSelect">Показывать участнику счет</label>
+                  <select id="showScoreSelect">
+                    <option value="yes">Да</option>
+                    <option value="no">Нет</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style="margin-top: 14px;">
+                <label for="customInstructions">Текст инструкции (можно редактировать)</label>
+                <textarea id="customInstructions"></textarea>
+              </div>
+
+              <div class="actions">
+                <button id="resetConfigBtn" class="secondary" type="button">Сбросить настройки</button>
+              </div>
+              <div class="footer-note">Настройки работают без сервера, поэтому сайт подходит для GitHub Pages. Последовательность исходов задана в коде, одинакова для всех участников и не зависит от выбора участника.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Что уже есть</h3>
+          <div class="stats">
+            <div class="stat">
+              <div class="stat-label">Раунды</div>
+              <div class="stat-value">25</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Формат</div>
+              <div class="stat-value">Веб</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Выгрузка</div>
+              <div class="stat-value">CSV</div>
+            </div>
+          </div>
+
+          <div class="notice info">
+            Страница работает как обычный статический сайт: ее можно запускать локально с файла или публиковать через GitHub Pages.
+          </div>
+
+          <p style="margin-top: 16px;"><strong>Сейчас в коде:</strong></p>
+          <ul class="summary-list">
+            <li>единая последовательность исходов для всех участников;</li>
+            <li>фиксация времени реакции;</li>
+            <li>сохранение всех ответов в удобной структуре;</li>
+            <li>служебная аналитика для экспериментатора;</li>
+            <li>скачивание CSV и JSON без сервера.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="instructionScreen" class="screen">
+      <div class="card">
+        <h2>Инструкция участнику</h2>
+        <div id="instructionText"></div>
+        <div class="actions">
+          <button id="backToSetupBtn" class="secondary">Назад</button>
+          <button id="beginFromInstructionsBtn" class="primary">Перейти к эксперименту</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="experimentScreen" class="screen">
+      <div class="experiment-grid">
+        <div>
+          <div class="stats">
+            <div class="stat">
+              <div class="stat-label">Раунд</div>
+              <div class="stat-value" id="trialCounter">1 / 1</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Осталось</div>
+              <div class="stat-value" id="blockLabel">0</div>
+            </div>
+            <div class="stat" id="scoreStat">
+              <div class="stat-label">Текущий счет</div>
+              <div class="stat-value" id="scoreLabel">0</div>
+            </div>
+          </div>
+
+          <div class="question-card">
+            <div class="question">Какой шар выпадет следующим?</div>
+            <p class="muted">Сделайте выбор, а затем на экране появится результат текущего раунда.</p>
+
+            <div class="choice-buttons">
+              <button id="chooseRedBtn" class="choice-btn red"><span class="ball red"></span>Красный</button>
+              <button id="chooseBlackBtn" class="choice-btn black"><span class="ball black"></span>Черный</button>
+            </div>
+
+            <div id="revealCard" class="reveal-card">
+              <div class="hidden-text">Результат появится после вашего выбора</div>
+            </div>
+
+            <div class="actions" style="margin-top: 18px;">
+              <button id="nextBtn" class="primary" disabled>Следующий раунд</button>
+              <button id="abortBtn" class="danger">Завершить сессию</button>
+            </div>
+
+            <div class="progress-wrap">
+              <div class="muted small" id="progressText">Прогресс: 0%</div>
+              <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <h3>Недавние результаты</h3>
+            <div id="historyStrip" class="history-strip"></div>
+            <p class="small muted" style="margin-top: 10px;">Здесь отображаются последние показанные результаты.</p>
+          </div>
+
+          <div class="card" style="margin-top: 18px;">
+            <h3>Ход сессии</h3>
+            <div id="streakPill" class="pill">Пока нет показанных результатов</div>
+            <p class="small muted" style="margin-top: 10px;">Нейтральный индикатор хода эксперимента.</p>
+          </div>
+
+          <div class="card" style="margin-top: 18px;">
+            <h3>О сессии</h3>
+            <div class="log-strip">
+              <div class="pill" id="participantPill">ФИО: —</div>
+              <div class="pill" id="conditionPill">Группа: —</div>
+            </div>
+            <div class="footer-note" id="sessionInfoText"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="resultScreen" class="screen">
+      <div class="results-grid">
+        <div class="card">
+          <h2>Сессия завершена</h2>
+          <div id="summaryNotice" class="notice good">Сессия завершена. Теперь можно сохранить данные участника.</div>
+
+          <div class="stats" style="margin-top: 18px;">
+            <div class="stat">
+              <div class="stat-label">Всего раундов</div>
+              <div id="summaryTrials" class="stat-value">0</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Верных прогнозов</div>
+              <div id="summaryScore" class="stat-value">0</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Среднее время, мс</div>
+              <div id="summaryCritical" class="stat-value">0</div>
+            </div>
+          </div>
+
+          <div class="notice info" style="margin-top: 14px;">
+            На этой странице данные сохраняются на устройстве через скачивание CSV или JSON.
+          </div>
+
+          <div class="actions">
+            <button id="downloadCsvBtn" class="primary">Скачать CSV</button>
+            <button id="saveSheetsBtn" class="primary">Сохранить в Google Sheets</button>
+            <button id="downloadJsonBtn" class="secondary">Скачать JSON</button>
+            <button id="restartBtn" class="secondary">Новый участник</button>
+          </div>
+
+          
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const DEFAULT_INSTRUCTIONS = [
+      'Вам предстоит серия раундов. В каждом раунде нужно выбрать, какой шар, по вашему мнению, выпадет следующим: красный или черный.',
+      'После вашего выбора на экране появится результат текущего раунда. Старайтесь на каждом ходе делать наиболее точный прогноз.',
+      'Пожалуйста, принимайте решения самостоятельно и не обсуждайте ответы с другими участниками до завершения исследования.',
+      'Важно: в каждом раунде можно сделать только один выбор; вернуться к предыдущему ответу нельзя; отвечайте внимательно и последовательно.'
+    ];
+
+    const SHEETS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbwYLAR3nDsFkm3imYvH4URwaLSiqQaLKc5V6JOfpm9SBm5dv3Pf9hVc7871xv_Cx2UZjg/exec';
+
+    const BASE_CONFIG = {
+      appTitle: 'Эксперимент: прогнозирование цвета шара',
+      showScoreToParticipant: true,
+      historyVisibleCount: 8,
+      blocks: {
+        baseline: {
+          label: 'Фаза 1',
+          outcomes: ['R','B','R','B','B','R','R','B']
+        },
+        manipulation_fixed: {
+          label: 'Фаза 2',
+          outcomes: ['B','R','B','R','R','B','R','R','R','R']
+        },
+        finale: {
+          label: 'Фаза 3',
+          outcomes: ['R','B','R','R','B','B','R']
+        }
+      }
+    };
+
+    const state = {
+      config: structuredClone(BASE_CONFIG),
+      participantId: '',
+      sessionLabel: '',
+      condition: '',
+      timeline: [],
+      index: 0,
+      currentPromptAt: null,
+      responses: [],
+      score: 0,
+      history: [],
+      sessionStartedAt: null,
+      sessionEndedAt: null,
+      aborted: false
+    };
+
+    const el = {
+      screens: {
+        setup: document.getElementById('setupScreen'),
+        instruction: document.getElementById('instructionScreen'),
+        experiment: document.getElementById('experimentScreen'),
+        result: document.getElementById('resultScreen')
+      },
+      topStatus: document.getElementById('topStatus'),
+      participantId: document.getElementById('participantId'),
+      sessionLabel: document.getElementById('sessionLabel'),
+      startBtn: document.getElementById('startBtn'),
+      showInstructionsBtn: document.getElementById('showInstructionsBtn'),
+      toggleConfigBtn: document.getElementById('toggleConfigBtn'),
+      configPanel: document.getElementById('configPanel'),
+      conditionSelect: document.getElementById('conditionSelect'),
+      showScoreSelect: document.getElementById('showScoreSelect'),
+      customInstructions: document.getElementById('customInstructions'),
+      resetConfigBtn: document.getElementById('resetConfigBtn'),
+      instructionText: document.getElementById('instructionText'),
+      backToSetupBtn: document.getElementById('backToSetupBtn'),
+      beginFromInstructionsBtn: document.getElementById('beginFromInstructionsBtn'),
+      trialCounter: document.getElementById('trialCounter'),
+      blockLabel: document.getElementById('blockLabel'),
+      scoreLabel: document.getElementById('scoreLabel'),
+      scoreStat: document.getElementById('scoreStat'),
+      chooseRedBtn: document.getElementById('chooseRedBtn'),
+      chooseBlackBtn: document.getElementById('chooseBlackBtn'),
+      revealCard: document.getElementById('revealCard'),
+      nextBtn: document.getElementById('nextBtn'),
+      abortBtn: document.getElementById('abortBtn'),
+      progressText: document.getElementById('progressText'),
+      progressFill: document.getElementById('progressFill'),
+      historyStrip: document.getElementById('historyStrip'),
+      streakPill: document.getElementById('streakPill'),
+      participantPill: document.getElementById('participantPill'),
+      conditionPill: document.getElementById('conditionPill'),
+      sessionInfoText: document.getElementById('sessionInfoText'),
+      summaryNotice: document.getElementById('summaryNotice'),
+      summaryTrials: document.getElementById('summaryTrials'),
+      summaryScore: document.getElementById('summaryScore'),
+      summaryCritical: document.getElementById('summaryCritical'),
+      summaryList: document.getElementById('summaryList'),
+      resultTableBody: document.getElementById('resultTableBody'),
+      downloadCsvBtn: document.getElementById('downloadCsvBtn'),
+      saveSheetsBtn: document.getElementById('saveSheetsBtn'),
+      downloadJsonBtn: document.getElementById('downloadJsonBtn'),
+      restartBtn: document.getElementById('restartBtn')
+    };
+
+    function structuredClone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function setScreen(name) {
+      Object.values(el.screens).forEach(screen => screen.classList.remove('active'));
+      el.screens[name].classList.add('active');
+      const labels = {
+        setup: 'Подготовка',
+        instruction: 'Инструкция',
+        experiment: 'Эксперимент идет',
+        result: 'Результаты'
+      };
+      el.topStatus.textContent = labels[name] || 'Эксперимент';
+    }
+
+    function renderInstructionText() {
+      const paragraphs = getInstructionLines().map(line => `<p>${escapeHtml(line)}</p>`).join('');
+      el.instructionText.innerHTML = paragraphs;
+    }
+
+    function getInstructionLines() {
+      return el.customInstructions.value
+        .split('\n')
+        .map(v => v.trim())
+        .filter(Boolean);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function hashString(str) {
+      let hash = 0;
+      for (let i = 0; i < str.length; i++) {
+        hash = (hash << 5) - hash + str.charCodeAt(i);
+        hash |= 0;
+      }
+      return Math.abs(hash);
+    }
+
+    function resolveCondition() {
+      return 'fixed_sequence';
+    }
+
+    function buildTimeline(condition) {
+      const block1 = state.config.blocks.baseline;
+      const block2 = state.config.blocks.manipulation_fixed;
+      const block3 = state.config.blocks.finale;
+
+      const blocks = [
+        { key: 'baseline', ...block1 },
+        { key: condition, ...block2 },
+        { key: 'finale', ...block3 }
+      ];
+
+      const timeline = [];
+      let globalTrial = 0;
+      for (const block of blocks) {
+        block.outcomes.forEach((outcome, idx) => {
+          globalTrial += 1;
+          timeline.push({
+            globalTrial,
+            blockKey: block.key,
+            blockLabel: block.label,
+            blockTrial: idx + 1,
+            blockSize: block.outcomes.length,
+            outcome
+          });
+        });
+      }
+      return timeline;
+    }
+
+    function computeStreak(history) {
+      if (!history.length) return { color: null, length: 0 };
+      const color = history[history.length - 1];
+      let length = 1;
+      for (let i = history.length - 2; i >= 0; i--) {
+        if (history[i] === color) length += 1;
+        else break;
+      }
+      return { color, length };
+    }
+
+    function colorCodeToLabel(code) {
+      return code === 'R' ? 'красный' : code === 'B' ? 'черный' : '—';
+    }
+
+    function colorCodeToUiClass(code) {
+      return code === 'R' ? 'red' : 'black';
+    }
+
+    function makeStreakText() {
+      return state.history.length
+        ? `Показано результатов: ${state.history.length}`
+        : 'Пока нет показанных результатов';
+    }
+
+    function updateHistory() {
+      el.historyStrip.innerHTML = '';
+      const recent = state.history.slice(-state.config.historyVisibleCount);
+      if (!recent.length) {
+        el.historyStrip.innerHTML = '<span class="muted small">Пока нет результатов</span>';
+      } else {
+        recent.forEach(code => {
+          const item = document.createElement('div');
+          item.className = `history-item ${colorCodeToUiClass(code)}`;
+          item.title = colorCodeToLabel(code);
+          el.historyStrip.appendChild(item);
+        });
+      }
+
+      el.streakPill.textContent = makeStreakText();
+    }
+
+    function updateExperimentMeta() {
+      const total = state.timeline.length;
+      const current = state.timeline[state.index];
+      el.trialCounter.textContent = current ? `${current.globalTrial} / ${total}` : `${total} / ${total}`;
+      const remaining = Math.max(total - state.index, 0);
+      el.blockLabel.textContent = String(remaining);
+      el.scoreLabel.textContent = String(state.score);
+      el.scoreStat.style.display = state.config.showScoreToParticipant ? '' : 'none';
+      const progress = total ? Math.round((state.index / total) * 100) : 0;
+      el.progressText.textContent = `Прогресс: ${progress}%`;
+      el.progressFill.style.width = `${progress}%`;
+      el.participantPill.textContent = `ФИО: ${state.participantId || 'не указано'}`;
+      el.conditionPill.textContent = `Группа: ${state.sessionLabel || 'не указана'}`;
+      el.sessionInfoText.textContent = `Всего раундов: ${state.timeline.length}. Отвечайте последовательно и внимательно.`;
+    }
+
+    function renderPrompt() {
+      const trial = state.timeline[state.index];
+      if (!trial) {
+        finishSession();
+        return;
+      }
+
+      el.nextBtn.disabled = true;
+      el.chooseRedBtn.disabled = false;
+      el.chooseBlackBtn.disabled = false;
+      el.revealCard.innerHTML = '<div class="hidden-text">Результат появится после вашего выбора</div>';
+      updateExperimentMeta();
+      updateHistory();
+      state.currentPromptAt = performance.now();
+    }
+
+    function choose(colorCode) {
+      const trial = state.timeline[state.index];
+      if (!trial || el.chooseRedBtn.disabled) return;
+
+      const streakBefore = computeStreak(state.history);
+      const reactionTimeMs = Math.round(performance.now() - state.currentPromptAt);
+      const outcome = trial.outcome;
+      const correct = colorCode === outcome;
+      const criticalAfterFive = streakBefore.length >= 5;
+      const oppositeOfStreak = streakBefore.length >= 1
+        ? (streakBefore.color === 'R' ? 'B' : 'R')
+        : '';
+
+      if (correct) state.score += 1;
+
+      const row = {
+        participant_id: state.participantId || 'NA',
+        session_label: state.sessionLabel || '',
+        condition: state.condition,
+        session_started_at: state.sessionStartedAt,
+        global_trial: trial.globalTrial,
+        block_key: trial.blockKey,
+        block_label: trial.blockLabel,
+        block_trial: trial.blockTrial,
+        choice: colorCode,
+        choice_label: colorCodeToLabel(colorCode),
+        outcome,
+        outcome_label: colorCodeToLabel(outcome),
+        correct: correct ? 1 : 0,
+        reaction_time_ms: reactionTimeMs,
+        streak_before_color: streakBefore.color || '',
+        streak_before_length: streakBefore.length,
+        critical_after_5plus: criticalAfterFive ? 1 : 0,
+        chose_opposite_of_previous_streak: criticalAfterFive && oppositeOfStreak ? (colorCode === oppositeOfStreak ? 1 : 0) : '',
+        critical_target_color: oppositeOfStreak,
+        timestamp_iso: new Date().toISOString()
+      };
+
+      state.responses.push(row);
+      state.history.push(outcome);
+
+      el.chooseRedBtn.disabled = true;
+      el.chooseBlackBtn.disabled = true;
+      el.nextBtn.disabled = false;
+      el.revealCard.innerHTML = `
+        <div class="outcome-wrap">
+          <div class="outcome-ball ${colorCodeToUiClass(outcome)}"></div>
+          <div class="outcome-title">Выпал ${escapeHtml(colorCodeToLabel(outcome))}</div>
+          <div class="outcome-meta">Ваш выбор: ${escapeHtml(colorCodeToLabel(colorCode))}${correct ? ' · прогноз совпал' : ' · прогноз не совпал'}</div>
+        </div>
+      `;
+
+      updateExperimentMeta();
+      updateHistory();
+      persistBackup();
+    }
+
+    function nextTrial() {
+      state.index += 1;
+      if (state.index >= state.timeline.length) {
+        finishSession();
+      } else {
+        renderPrompt();
+      }
+    }
+
+    function beginExperiment() {
+      state.participantId = el.participantId.value.trim();
+      state.sessionLabel = el.sessionLabel.value.trim();
+      state.condition = resolveCondition();
+      state.config.showScoreToParticipant = el.showScoreSelect.value === 'yes';
+      state.timeline = buildTimeline(state.condition);
+      state.index = 0;
+      state.responses = [];
+      state.score = 0;
+      state.history = [];
+      state.aborted = false;
+      state.sessionStartedAt = new Date().toISOString();
+      state.sessionEndedAt = null;
+
+      setScreen('experiment');
+      renderPrompt();
+    }
+
+    function finishSession() {
+      state.sessionEndedAt = new Date().toISOString();
+      persistBackup();
+      setScreen('result');
+      renderSummary();
+    }
+
+    function abortSession() {
+      if (!state.responses.length) {
+        resetSession();
+        return;
+      }
+      state.aborted = true;
+      finishSession();
+    }
+
+    function renderSummary() {
+      const criticalRows = state.responses.filter(row => row.critical_after_5plus === 1);
+      const oppositeChoices = criticalRows.filter(row => row.chose_opposite_of_previous_streak === 1).length;
+      const criticalRate = criticalRows.length ? Math.round((oppositeChoices / criticalRows.length) * 100) : 0;
+      const avgRt = state.responses.length
+        ? Math.round(state.responses.reduce((sum, row) => sum + Number(row.reaction_time_ms || 0), 0) / state.responses.length)
+        : 0;
+
+      el.summaryNotice.textContent = state.aborted
+        ? 'Сессия завершена досрочно. Частичные данные можно сохранить.'
+        : 'Сессия завершена. Теперь можно сохранить данные участника.';
+      el.summaryTrials.textContent = String(state.responses.length);
+      el.summaryScore.textContent = String(state.score);
+      el.summaryCritical.textContent = String(avgRt);
+
+      const summaryItems = [
+        `Фамилия И. О.: ${state.participantId || 'не указано'}.`,
+        'Служебное условие: единая фиксированная последовательность исходов для всех участников.',
+        `Всего корректных прогнозов: ${state.score} из ${state.responses.length}.`,
+        criticalRows.length
+          ? `После серий длиной 5 и более участник ${oppositeChoices} раз из ${criticalRows.length} выбрал противоположный цвет (${criticalRate}%).`
+          : 'В этой сессии не зафиксировано ответов сразу после серии длиной 5 и более.'
+      ];
+
+      el.summaryList.innerHTML = summaryItems.map(item => `<li>${escapeHtml(item)}</li>`).join('');
+
+      el.resultTableBody.innerHTML = state.responses.map(row => `
+        <tr>
+          <td>${row.global_trial}</td>
+          <td>${escapeHtml(row.block_label)}</td>
+          <td>${escapeHtml(row.choice_label)}</td>
+          <td>${escapeHtml(row.outcome_label)}</td>
+          <td>${row.streak_before_length ? `${row.streak_before_length} · ${escapeHtml(colorCodeToLabel(row.streak_before_color))}` : '0'}</td>
+          <td>${row.critical_after_5plus ? 'Да' : 'Нет'}</td>
+          <td>${row.reaction_time_ms}</td>
+        </tr>
+      `).join('');
+    }
+
+    function rowsToCsv(rows) {
+      if (!rows.length) return 'participant_id,session_label\n';
+      const columns = Object.keys(rows[0]);
+      const escapeCsv = value => {
+        const text = value === null || value === undefined ? '' : String(value);
+        if (/[",\n]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
+        return text;
+      };
+      const header = columns.join(',');
+      const body = rows.map(row => columns.map(col => escapeCsv(row[col])).join(',')).join('\n');
+      return `${header}\n${body}`;
+    }
+
+    function downloadFile(content, filename, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadCsv() {
+      const safeId = (state.participantId || 'participant').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const filename = `${safeId}_${state.condition}_${new Date().toISOString().slice(0,19).replace(/[:T]/g, '-')}.csv`;
+      downloadFile(rowsToCsv(state.responses), filename, 'text/csv;charset=utf-8;');
+    }
+
+    function downloadJson() {
+      const payload = {
+        participant_id: state.participantId || 'NA',
+        session_label: state.sessionLabel || '',
+        condition: state.condition,
+        session_started_at: state.sessionStartedAt,
+        session_ended_at: state.sessionEndedAt,
+        aborted: state.aborted,
+        config_snapshot: {
+          show_score_to_participant: state.config.showScoreToParticipant,
+          instructions: getInstructionLines(),
+          timeline: state.timeline
+        },
+        responses: state.responses
+      };
+      const safeId = (state.participantId || 'participant').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const filename = `${safeId}_${state.condition}_${new Date().toISOString().slice(0,19).replace(/[:T]/g, '-')}.json`;
+      downloadFile(JSON.stringify(payload, null, 2), filename, 'application/json;charset=utf-8;');
+    }
+
+    async function sendResultsToGoogleSheets() {
+      if (!state.responses.length) {
+        alert('Нет данных для отправки');
+        return;
+      }
+
+      try {
+        await fetch(SHEETS_WEBHOOK_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8'
+          },
+          body: JSON.stringify(state.responses)
+        });
+
+        alert('Данные отправлены. Проверь Google Sheets через 2–5 секунд.');
+      } catch (error) {
+        console.error('Ошибка отправки в Google Sheets:', error);
+        alert('Ошибка отправки: ' + error.message);
+      }
+    }
+
+    function persistBackup() {
+      const backup = {
+        saved_at: new Date().toISOString(),
+        participant_id: state.participantId,
+        session_label: state.sessionLabel,
+        condition: state.condition,
+        session_started_at: state.sessionStartedAt,
+        session_ended_at: state.sessionEndedAt,
+        responses: state.responses,
+        aborted: state.aborted
+      };
+      localStorage.setItem('behavioral-econ-experiment-backup', JSON.stringify(backup));
+    }
+
+    function resetSession() {
+      state.participantId = '';
+      state.sessionLabel = '';
+      state.condition = '';
+      state.timeline = [];
+      state.index = 0;
+      state.currentPromptAt = null;
+      state.responses = [];
+      state.score = 0;
+      state.history = [];
+      state.sessionStartedAt = null;
+      state.sessionEndedAt = null;
+      state.aborted = false;
+
+      el.participantId.value = '';
+      el.sessionLabel.value = '';
+      setScreen('setup');
+    }
+
+    function restoreDefaults() {
+      state.config = structuredClone(BASE_CONFIG);
+      el.showScoreSelect.value = 'yes';
+      el.conditionSelect.value = 'fixed_sequence';
+      el.customInstructions.value = DEFAULT_INSTRUCTIONS.join('\n');
+      renderInstructionText();
+    }
+
+    el.startBtn.addEventListener('click', beginExperiment);
+    el.showInstructionsBtn.addEventListener('click', () => {
+      renderInstructionText();
+      setScreen('instruction');
+    });
+    el.backToSetupBtn.addEventListener('click', () => setScreen('setup'));
+    el.beginFromInstructionsBtn.addEventListener('click', beginExperiment);
+    el.toggleConfigBtn.addEventListener('click', () => {
+      el.configPanel.classList.toggle('open');
+      el.toggleConfigBtn.textContent = el.configPanel.classList.contains('open')
+        ? 'Скрыть настройки экспериментатора'
+        : 'Показать настройки экспериментатора';
+    });
+    el.customInstructions.addEventListener('input', renderInstructionText);
+    el.resetConfigBtn.addEventListener('click', restoreDefaults);
+    el.chooseRedBtn.addEventListener('click', () => choose('R'));
+    el.chooseBlackBtn.addEventListener('click', () => choose('B'));
+    el.nextBtn.addEventListener('click', nextTrial);
+    el.abortBtn.addEventListener('click', abortSession);
+    el.downloadCsvBtn.addEventListener('click', downloadCsv);
+    el.saveSheetsBtn.addEventListener('click', sendResultsToGoogleSheets);
+    el.downloadJsonBtn.addEventListener('click', downloadJson);
+    el.restartBtn.addEventListener('click', resetSession);
+
+    restoreDefaults();
+    renderInstructionText();
+  </script>
+</body>
+</html>
